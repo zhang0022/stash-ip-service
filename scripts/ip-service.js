@@ -1,8 +1,8 @@
 /**
- * Stash 第三方服务 - IP 纯净度与风险深度检测
+ * Stash 第三方服务 - IP 纯净度与风险深度检测 (精致排版版 v2)
  * 支持模块 (通过 tile argument 传入):
  *   module=overview | scenario | asn | tech | intel | risk | all
- * 支持长按代理节点单独检测，点击卡片可跳转可视化详情页
+ * 支持长按代理节点单独检测，点击任意卡片跳转完整可视化报告页
  */
 
 const DASHBOARD_BASE = "https://zhang0022.github.io/stash-ip-service/";
@@ -24,7 +24,6 @@ const COUNTRY_ZH = {
 function getFlagEmoji(code) {
   if (!code || code.length !== 2) return "🌐";
   const upper = code.toUpperCase();
-  if (upper === "TW") return "🇹🇼";
   const pts = [...upper].map((c) => 127397 + c.charCodeAt(0));
   return String.fromCodePoint(...pts);
 }
@@ -135,7 +134,6 @@ function toReverseDnsName(ip) {
     }
     return null;
   }
-  // Expand IPv6 to full nibbles for ip6.arpa
   try {
     const halves = ip.split("::");
     const left = halves[0] ? halves[0].split(":") : [];
@@ -160,27 +158,32 @@ function clamp(val, min, max) {
   return Math.max(min, Math.min(max, val));
 }
 
+function renderBar(pct, width = 10) {
+  const filled = clamp(Math.round((pct / 100) * width), 0, width);
+  return "█".repeat(filled) + "░".repeat(width - filled);
+}
+
 function getPurityLevel(purity) {
-  if (purity >= 85) return { label: "极度纯净", color: "#16A34A" };
-  if (purity >= 75) return { label: "纯净", color: "#16A34A" };
-  if (purity >= 60) return { label: "良好", color: "#0284C7" };
-  if (purity >= 40) return { label: "一般", color: "#D97706" };
-  return { label: "高危", color: "#DC2626" };
+  if (purity >= 85) return { label: "极度纯净", dot: "🟢", color: "#15803D" };
+  if (purity >= 75) return { label: "纯净", dot: "🟢", color: "#15803D" };
+  if (purity >= 60) return { label: "良好", dot: "🔵", color: "#1D4ED8" };
+  if (purity >= 40) return { label: "一般", dot: "🟠", color: "#B45309" };
+  return { label: "高危", dot: "🔴", color: "#B91C1C" };
 }
 
 function getAbuseLevel(fraudScore) {
-  if (fraudScore <= 15) return "极度纯净";
-  if (fraudScore <= 30) return "纯净";
-  if (fraudScore <= 50) return "低风险";
-  if (fraudScore <= 75) return "中风险";
-  return "高风险";
+  if (fraudScore <= 15) return { label: "极度纯净", dot: "🟢" };
+  if (fraudScore <= 30) return { label: "纯净", dot: "🟢" };
+  if (fraudScore <= 50) return { label: "低风险", dot: "🟡" };
+  if (fraudScore <= 75) return { label: "中风险", dot: "🟠" };
+  return { label: "高风险", dot: "🔴" };
 }
 
-function getScenarioRating(score) {
-  if (score >= 8) return "强烈推荐";
-  if (score >= 6) return "推荐";
-  if (score >= 5) return "可以尝试";
-  return "不推荐";
+function getScenarioBadge(score) {
+  if (score >= 8) return { dot: "🟢", label: "强推" };
+  if (score >= 6) return { dot: "🟢", label: "推荐" };
+  if (score >= 5) return { dot: "🟡", label: "可试" };
+  return { dot: "🟠", label: "慎用" };
 }
 
 function buildMetrics(ippure, ipguide, ipquery, peering) {
@@ -230,7 +233,6 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
   const isTor = Boolean(risk.is_tor);
   const isMobile = Boolean(risk.is_mobile);
 
-  // Residential / Datacenter determination
   let isResidential = false;
   let isDatacenter = false;
   if (ippure && typeof ippure.isResidential === "boolean") {
@@ -241,13 +243,11 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
     isResidential = !isDatacenter && !isVpn && !isProxy && !isTor;
   }
 
-  // Broadcast / Native IP determination
   const isBroadcast =
     ippure && typeof ippure.isBroadcast === "boolean"
       ? ippure.isBroadcast
       : Boolean(asnCountry && countryCode && asnCountry.toUpperCase() !== countryCode.toUpperCase());
 
-  // Fraud & Purity score (0-100, higher purity = cleaner)
   let fraudScore;
   if (ippure && typeof ippure.fraudScore === "number") {
     fraudScore = clamp(Math.round(ippure.fraudScore), 0, 100);
@@ -262,7 +262,6 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
   }
   const purity = clamp(100 - fraudScore, 0, 100);
 
-  // Carrier & ASN type
   const pdbType =
     peering && peering.data && peering.data[0] ? peering.data[0].info_type : "";
   const carrierType = isMobile
@@ -273,13 +272,12 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
   const asnTypeLabel = isMobile
     ? "mobile (移动网络)"
     : isResidential && !isDatacenter
-    ? "isp (家庭/宽带)"
+    ? "isp (宽带接入)"
     : pdbType === "Content"
     ? "hosting (机房/托管)"
     : "hosting (机房/托管)";
   const ipTag = isMobile ? "移动IP" : isResidential && !isDatacenter ? "住宅IP" : "机房IP";
 
-  // Human vs Bot traffic heuristic
   let botPct = 10;
   if (isDatacenter) botPct += 52;
   if (isBroadcast) botPct += 8;
@@ -292,7 +290,6 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
   const trafficTag =
     botPct >= 65 ? "机器偏多" : botPct >= 35 ? "人机混合" : "真人为主";
 
-  // Scenario assessments (1-10)
   const calcScore = (mode) => {
     let s = 9.5;
     if (mode === "tiktok" || mode === "social") {
@@ -303,7 +300,6 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
       if (isTor) s -= 4.0;
       s -= fraudScore / 35;
     } else {
-      // AI应用
       if (isDatacenter) s -= 3.2;
       if (isBroadcast) s -= 0.7;
       if (isVpn) s -= 2.0;
@@ -321,13 +317,12 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
   const socialScore = calcScore("social");
   const aiScore = calcScore("ai");
 
-  // Crawler / Bot risk
   const isCrawler = (isProxy && fraudScore >= 60) || fraudScore >= 85;
   const riskFlags = [];
   if (isVpn) riskFlags.push("VPN");
   if (isProxy) riskFlags.push("代理");
   if (isTor) riskFlags.push("Tor");
-  if (isCrawler) riskFlags.push("爬虫/机器人");
+  if (isCrawler) riskFlags.push("爬虫");
 
   const dashboardParams = [`ip=${encodeURIComponent(ip)}`];
   if (ippure && typeof ippure.fraudScore === "number") {
@@ -367,7 +362,7 @@ function buildMetrics(ippure, ipguide, ipquery, peering) {
     fraudScore,
     purity,
     purityInfo: getPurityLevel(purity),
-    abuseLevel: getAbuseLevel(fraudScore),
+    abuseInfo: getAbuseLevel(fraudScore),
     carrierType,
     asnTypeLabel,
     ipTag,
@@ -408,7 +403,6 @@ async function main() {
   const mod = (args.module || "overview").toLowerCase();
   const targetIp = args.ip || "";
 
-  // Core endpoints (fast, parallel, keyless)
   const ippureUrl = targetIp ? null : "https://my.ippure.com/v1/info";
   const ipguideUrl = targetIp ? `https://ip.guide/${targetIp}` : "https://ip.guide/";
   const ipqueryUrl = targetIp
@@ -430,20 +424,25 @@ async function main() {
       title: "IP 检测失败",
       content: "无法连接到检测接口，请检查当前节点连通性",
       icon: "exclamationmark.triangle.fill",
-      backgroundColor: "#DC2626",
+      backgroundColor: "#B91C1C",
     });
     return;
   }
 
   let m = buildMetrics(ippure, ipguide, ipquery, null);
 
-  // Module-specific enrichments
   if (mod === "overview") {
     const loc = [m.countryZh, m.region, m.city].filter(Boolean).join(" · ");
-    const nativeTag = m.isBroadcast ? "广播IP" : "原生IP";
+    const nativeBadge = m.isBroadcast ? "🟡 广播IP" : "🟢 原生IP";
+    const typeBadge = m.ipTag === "机房IP" ? "🏷 机房IP" : `🏠 ${m.ipTag}`;
     $done({
       title: `IP 纯净度 · ${m.purity} 分 (${m.purityInfo.label})`,
-      content: `${m.ip} | ${m.flag} ${loc}\n服务商: ${m.org}\n属性: ${m.ipTag} · ${nativeTag} · ${m.asnStr}`,
+      content: [
+        `${m.ip}  ${m.flag} ${loc}`,
+        `纯净度　${renderBar(m.purity, 10)}  ${m.purity}/100`,
+        `属性　　${typeBadge} · ${nativeBadge} · ${m.asnStr}`,
+        `服务商　${m.org}`,
+      ].join("\n"),
       icon: "checkmark.shield.fill",
       backgroundColor: m.purityInfo.color,
       url: m.dashboardUrl,
@@ -453,21 +452,25 @@ async function main() {
 
   if (mod === "scenario") {
     const nativeDesc = m.isBroadcast
-      ? `${m.flag} ${m.countryZh} · 广播 IP${m.asnCountryZh ? ` (${m.asnCountryZh})` : ""}`
-      : `${m.flag} ${m.countryZh} · 原生 IP`;
+      ? `${m.flag} ${m.countryZh} · 🟡 广播IP (${m.asnCountryZh || "异地"})`
+      : `${m.flag} ${m.countryZh} · 🟢 原生IP`;
+    const tt = getScenarioBadge(m.tiktokScore);
+    const sm = getScenarioBadge(m.socialScore);
+    const ai = getScenarioBadge(m.aiScore);
     const color =
       m.isResidential && !m.isBroadcast && m.purity >= 70
-        ? "#16A34A"
+        ? "#15803D"
         : m.aiScore >= 5
-        ? "#0284C7"
-        : "#D97706";
+        ? "#1D4ED8"
+        : "#B45309";
+
     $done({
-      title: `使用场景 / 类型 · ${m.ipTag}`,
+      title: `使用场景 · ${m.ipTag} (${m.carrierType})`,
       content: [
-        `原生性: ${nativeDesc}`,
-        `类型: ${m.carrierType} | 服务商: ${m.org}`,
-        `人机流量: 人类 ${m.humanPct}% / 机器 ${m.botPct}% (${m.trafficTag})`,
-        `评估: TT ${m.tiktokScore}(${getScenarioRating(m.tiktokScore)}) · 社媒 ${m.socialScore}(${getScenarioRating(m.socialScore)}) · AI ${m.aiScore}(${getScenarioRating(m.aiScore)})`,
+        `原生性　${nativeDesc}`,
+        `人机比　${renderBar(m.humanPct, 10)} 人${m.humanPct}% · 机${m.botPct}% (${m.trafficTag})`,
+        `场景分　TT ${m.tiktokScore}${tt.dot}${tt.label} · 社媒 ${m.socialScore}${sm.dot}${sm.label} · AI ${m.aiScore}${ai.dot}${ai.label}`,
+        `服务商　${m.org}`,
       ].join("\n"),
       icon: "globe",
       backgroundColor: color,
@@ -482,7 +485,7 @@ async function main() {
           httpGetJson(`https://www.peeringdb.com/api/net?asn=${m.asnNum}`, 4000),
           httpGetJson(
             `https://stat.ripe.net/data/routing-status/data.json?resource=AS${m.asnNum}`,
-            4000
+            5500
           ),
           httpGetJson(
             `https://stat.ripe.net/data/whois/data.json?resource=AS${m.asnNum}`,
@@ -510,13 +513,13 @@ async function main() {
     $done({
       title: `ASN / 运营商 · ${m.asnStr}`,
       content: [
-        `归属: ${asnHolder} | 类型: ${m.asnTypeLabel}`,
-        `IPv4 总量: ${ipv4Total} | 预估带宽: ${bandwidth}`,
-        `注册日期: ${created || "-"}`,
-        `企业信息: ${m.org}`,
+        `归属　　${asnHolder} · ${m.asnTypeLabel}`,
+        `规模　　IPv4 ${ipv4Total} · 带宽 ${bandwidth}`,
+        `注册　　${created || "-"}`,
+        `企业　　${m.org}`,
       ].join("\n"),
       icon: "server.rack",
-      backgroundColor: "#1E3A5F",
+      backgroundColor: "#1E293B",
       url: m.dashboardUrl,
     });
     return;
@@ -533,15 +536,15 @@ async function main() {
       rdns = String(ptrRes.Answer[0].data || "-").replace(/\.$/, "");
     }
     $done({
-      title: "技术指标",
+      title: `技术指标 · ${bogon ? "保留段" : "公网可达"}`,
       content: [
-        `Bogon / 广播: ${bogon ? "是 (保留/私有段)" : "否 (公网可达)"}`,
-        `反向 DNS: ${rdns}`,
-        `路由前缀: ${m.cidr} (${m.rir})`,
-        `开放端口: 点击此项进入网页详情页查看`,
+        `Bogon　 ${bogon ? "🔴 是 (私有/保留段)" : "🟢 否 (公网可达)"}`,
+        `反解析　${rdns}`,
+        `路由段　${m.cidr} · ${m.rir}`,
+        `端口　　轻触卡片 → 进入详情页探测`,
       ].join("\n"),
       icon: "network",
-      backgroundColor: bogon ? "#DC2626" : "#0F766E",
+      backgroundColor: bogon ? "#B91C1C" : "#0F766E",
       url: m.dashboardUrl,
     });
     return;
@@ -560,38 +563,38 @@ async function main() {
     const rpkiRaw = rpkiRes && rpkiRes.data ? rpkiRes.data.status : "";
     const rpkiText =
       rpkiRaw === "valid"
-        ? "✓ Valid"
+        ? "✅ Valid (路由合法)"
         : rpkiRaw === "invalid"
-        ? "✗ Invalid"
+        ? "❌ Invalid (路由异常)"
         : rpkiRaw === "unknown"
-        ? "? Unknown"
+        ? "🟡 Unknown (未签发)"
         : "-";
 
     const riskMark =
       m.riskFlags.length > 0
-        ? `命中: ${m.riskFlags.join("/")}`
+        ? `🔴 命中 ${m.riskFlags.join("/")}`
         : m.fraudScore >= 60
-        ? "存在潜在滥用风险"
-        : "未发现明显威胁";
+        ? "🟠 存在潜在滥用风险"
+        : "🟢 未发现明显威胁";
     const honeypot =
       m.fraudScore >= 70 || m.isTor || m.isProxy
-        ? "疑似黑名单"
+        ? "🔴 疑似黑名单"
         : m.fraudScore >= 40
-        ? "低风险观察"
-        : "纯净";
+        ? "🟡 低风险观察"
+        : "🟢 纯净";
     const color =
       m.riskFlags.length > 0 || m.fraudScore >= 60 || rpkiRaw === "invalid"
-        ? "#DC2626"
+        ? "#B91C1C"
         : m.fraudScore >= 35
-        ? "#D97706"
-        : "#16A34A";
+        ? "#B45309"
+        : "#15803D";
 
     $done({
-      title: `IP 情报 (威胁指标) · ${m.abuseLevel}`,
+      title: `IP 情报 · ${m.abuseInfo.label}`,
       content: [
-        `风险标记: ${riskMark}`,
-        `滥用等级: ${m.abuseLevel} | HTTP 蜜罐黑名单: ${honeypot}`,
-        `RPKI 状态: ${rpkiText}`,
+        `风险标记　${riskMark}`,
+        `滥用等级　${m.abuseInfo.dot} ${m.abuseInfo.label} · 蜜罐 ${honeypot}`,
+        `RPKI状态　${rpkiText}`,
       ].join("\n"),
       icon: "exclamationmark.shield.fill",
       backgroundColor: color,
@@ -601,26 +604,25 @@ async function main() {
   }
 
   if (mod === "risk") {
-    const fmt = (flag) => (flag ? "⚠️ 已检测到" : "未检测到");
+    const badge = (flag) => (flag ? "🔴 检测到" : "🟢 未检测");
     const hasRisk = m.isVpn || m.isProxy || m.isTor || m.isCrawler;
     $done({
-      title: `风险深度检测 · ${hasRisk ? "发现风险" : "未检测到风险"}`,
+      title: `风险深度检测 · ${hasRisk ? "发现风险" : "全部通过"}`,
       content: [
-        `VPN: ${fmt(m.isVpn)} | 代理 (Proxy): ${fmt(m.isProxy)}`,
-        `Tor: ${fmt(m.isTor)} | 爬虫/机器人: ${fmt(m.isCrawler)}`,
-        `综合判定: ${hasRisk ? `命中 ${m.riskFlags.join("、")}` : "4项深度检测全部通过"}`,
+        `VPN　 ${badge(m.isVpn)}　｜　代理　${badge(m.isProxy)}`,
+        `Tor　 ${badge(m.isTor)}　｜　爬虫　${badge(m.isCrawler)}`,
+        `结论　${hasRisk ? `⚠️ 命中 ${m.riskFlags.join("、")}` : "4 项匿名网络与爬虫检测全部通过"}`,
       ].join("\n"),
       icon: "lock.shield.fill",
-      backgroundColor: hasRisk ? "#DC2626" : "#16A34A",
+      backgroundColor: hasRisk ? "#B91C1C" : "#15803D",
       url: m.dashboardUrl,
     });
     return;
   }
 
-  // Fallback combined summary
   $done({
     title: `IP 纯净度 · ${m.purity} 分 (${m.purityInfo.label})`,
-    content: `${m.ip} (${m.flag} ${m.countryZh}) · ${m.ipTag} · ${m.asnStr}\nVPN:${m.isVpn ? "是" : "否"} 代理:${m.isProxy ? "是" : "否"} Tor:${m.isTor ? "是" : "否"}`,
+    content: `${m.ip} (${m.flag} ${m.countryZh}) · ${m.ipTag} · ${m.asnStr}\n${renderBar(m.purity, 10)} ${m.purity}/100`,
     icon: "checkmark.shield.fill",
     backgroundColor: m.purityInfo.color,
     url: m.dashboardUrl,
@@ -632,6 +634,6 @@ main().catch((err) => {
     title: "IP 检测异常",
     content: String((err && err.message) || err || "未知错误"),
     icon: "exclamationmark.triangle.fill",
-    backgroundColor: "#DC2626",
+    backgroundColor: "#B91C1C",
   });
 });
