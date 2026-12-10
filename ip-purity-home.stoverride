@@ -1,0 +1,78 @@
+name: IP 纯净度与风险深度检测 (首页磁贴版)
+desc: 手机版 Stash 首页磁贴版本：将 IP 纯净度概览及全部检测模块直接展示在首页仪表盘。
+category: IP 检测
+
+tiles:
+  - name: ip-purity-home-overview
+    interval: 600
+    title: IP 纯净度概览
+    content: 正在检测当前出口 IP...
+    icon: checkmark.shield.fill
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=overview
+
+  - name: ip-purity-home-scenario
+    interval: 600
+    title: 使用场景 / 类型
+    content: 正在评估使用场景...
+    icon: globe
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=scenario
+
+  - name: ip-purity-home-asn
+    interval: 600
+    title: ASN / 运营商
+    content: 正在查询 ASN 信息...
+    icon: server.rack
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=asn
+
+  - name: ip-purity-home-tech
+    interval: 600
+    title: 技术指标
+    content: 正在检测技术指标...
+    icon: network
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=tech
+
+  - name: ip-purity-home-intel
+    interval: 600
+    title: IP 情报 (威胁指标)
+    content: 正在校验威胁情报与 RPKI...
+    icon: exclamationmark.shield.fill
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=intel
+
+  - name: ip-purity-home-risk
+    interval: 600
+    title: 风险深度检测
+    content: 正在进行深度风险检测...
+    icon: lock.shield.fill
+    backgroundColor: '#1E293B'
+    collapsed: false
+    argument: module=risk
+
+script-providers:
+  ip-purity-home-overview:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
+  ip-purity-home-scenario:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
+  ip-purity-home-asn:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
+  ip-purity-home-tech:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
+  ip-purity-home-intel:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
+  ip-purity-home-risk:
+    url: https://raw.githubusercontent.com/zhang0022/stash-ip-service/main/scripts/ip-service.js
+    interval: 86400
